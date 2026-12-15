@@ -36,6 +36,9 @@ h1{font-size:clamp(34px,6vw,58px);letter-spacing:-2px;margin:12px 0 8px;font-wei
 .actions{display:flex;justify-content:center;margin-top:25px}
 button.reset{border:1px solid var(--line);background:#ffffff08;color:#c5ccda;padding:10px 16px;border-radius:9px;font-size:12px;cursor:pointer}
 button.reset:hover{border-color:#687386;color:white}
+.tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:650px;margin:0 auto 18px}
+.tab{border:1px solid var(--line);background:#ffffff08;color:#c5ccda;padding:9px 16px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer}
+.tab:hover{border-color:#687386;color:#fff}.tab.on{background:var(--red);border-color:var(--red);color:#fff}.tab.ghost{font-weight:500;font-size:12px}
 .notice{max-width:650px;margin:0 auto 20px;padding:10px 14px;border:1px solid #57432b;background:#241d15;color:#f0cc8a;border-radius:10px;font-size:12px;line-height:1.5}
 .notice.ok{border-color:#285642;background:#10231b;color:#a7e2bf}.notice[hidden]{display:none}
 footer{text-align:center;color:#667184;font-size:11px;margin-top:42px;line-height:1.8}
@@ -52,7 +55,7 @@ footer{text-align:center;color:#667184;font-size:11px;margin-top:42px;line-heigh
   <h1>THE <span>MCU</span> CHECKLIST</h1>
   <div class="subtitle">아이언맨부터 어벤져스: 둠스데이까지 · 페이즈 1–6<br>극장 영화와 디즈니+ 드라마·애니메이션·스페셜을 구분했어요.</div>
   <div class="summary">
-    <div class="summary-top"><span>나의 감상 기록</span><strong id="totalText">불러오는 중…</strong></div>
+    <div class="summary-top"><span id="who">나의 감상 기록</span><strong id="totalText">불러오는 중…</strong></div>
     <div class="progress"><div class="progress-fill" id="totalBar"></div></div>
   </div>
   <div class="legend">
@@ -60,6 +63,7 @@ footer{text-align:center;color:#667184;font-size:11px;margin-top:42px;line-heigh
     <span class="tag animation">디즈니+ 애니</span><span class="tag special">디즈니+ 스페셜</span>
   </div>
 </header>
+<div class="tabs" id="tabs"></div>
 <div class="notice" id="status" role="status">Firebase 저장소에 연결하고 있어요…</div>
 <div id="phases"></div>
 <div class="actions"><button class="reset" id="reset">체크리스트 초기화</button></div>
@@ -81,7 +85,13 @@ const firebaseConfig = {
   measurementId: "G-YTNK7519E4"
 };
 const movies = [{"phase": 1, "id": "iron-man", "title": "아이언맨", "original": "Iron Man", "year": 2008, "poster": "Iron_Man_(2008_film)_poster.jpg", "kind": "영화"}, {"phase": 1, "id": "incredible-hulk", "title": "인크레더블 헐크", "original": "The Incredible Hulk", "year": 2008, "poster": "The_Incredible_Hulk_(film)_poster.jpg", "kind": "영화"}, {"phase": 1, "id": "iron-man-2", "title": "아이언맨 2", "original": "Iron Man 2", "year": 2010, "poster": "Iron_Man_2_poster.jpg", "kind": "영화"}, {"phase": 1, "id": "thor", "title": "토르: 천둥의 신", "original": "Thor", "year": 2011, "poster": "Thor_(film)_poster.jpg", "kind": "영화"}, {"phase": 1, "id": "captain-america-first-avenger", "title": "퍼스트 어벤져", "original": "Captain America: The First Avenger", "year": 2011, "poster": "Captain_America_The_First_Avenger_poster.jpg", "kind": "영화"}, {"phase": 1, "id": "avengers", "title": "어벤져스", "original": "The Avengers", "year": 2012, "poster": "The_Avengers_(2012_film)_poster.jpg", "kind": "영화"}, {"phase": 2, "id": "iron-man-3", "title": "아이언맨 3", "original": "Iron Man 3", "year": 2013, "poster": "Iron_Man_3_poster.jpg", "kind": "영화"}, {"phase": 2, "id": "thor-dark-world", "title": "토르: 다크 월드", "original": "Thor: The Dark World", "year": 2013, "poster": "Thor_The_Dark_World_poster.jpg", "kind": "영화"}, {"phase": 2, "id": "winter-soldier", "title": "캡틴 아메리카: 윈터 솔져", "original": "Captain America: The Winter Soldier", "year": 2014, "poster": "Captain_America_The_Winter_Soldier_poster.jpg", "kind": "영화"}, {"phase": 2, "id": "guardians", "title": "가디언즈 오브 갤럭시", "original": "Guardians of the Galaxy", "year": 2014, "poster": "Guardians_of_the_Galaxy_(film)_poster.jpg", "kind": "영화"}, {"phase": 2, "id": "age-of-ultron", "title": "어벤져스: 에이지 오브 울트론", "original": "Avengers: Age of Ultron", "year": 2015, "poster": "Avengers_Age_of_Ultron_poster.jpg", "kind": "영화"}, {"phase": 2, "id": "ant-man", "title": "앤트맨", "original": "Ant-Man", "year": 2015, "poster": "Ant-Man_(film)_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "civil-war", "title": "캡틴 아메리카: 시빌 워", "original": "Captain America: Civil War", "year": 2016, "poster": "Captain_America_Civil_War_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "doctor-strange", "title": "닥터 스트레인지", "original": "Doctor Strange", "year": 2016, "poster": "Doctor_Strange_(2016_film)_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "guardians-2", "title": "가디언즈 오브 갤럭시 VOL. 2", "original": "Guardians of the Galaxy Vol. 2", "year": 2017, "poster": "Guardians_of_the_Galaxy_Vol._2_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "spider-man-homecoming", "title": "스파이더맨: 홈커밍", "original": "Spider-Man: Homecoming", "year": 2017, "poster": "Spider-Man_Homecoming_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "thor-ragnarok", "title": "토르: 라그나로크", "original": "Thor: Ragnarok", "year": 2017, "poster": "Thor_Ragnarok_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "black-panther", "title": "블랙 팬서", "original": "Black Panther", "year": 2018, "poster": "Black_Panther_(film)_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "infinity-war", "title": "어벤져스: 인피니티 워", "original": "Avengers: Infinity War", "year": 2018, "poster": "Avengers_Infinity_War_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "ant-man-wasp", "title": "앤트맨과 와스프", "original": "Ant-Man and the Wasp", "year": 2018, "poster": "Ant-Man_and_the_Wasp_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "captain-marvel", "title": "캡틴 마블", "original": "Captain Marvel", "year": 2019, "poster": "Captain_Marvel_(film)_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "endgame", "title": "어벤져스: 엔드게임", "original": "Avengers: Endgame", "year": 2019, "poster": "Avengers_Endgame_poster.jpg", "kind": "영화"}, {"phase": 3, "id": "far-from-home", "title": "스파이더맨: 파 프롬 홈", "original": "Spider-Man: Far From Home", "year": 2019, "poster": "Spider-Man_Far_From_Home_poster.jpg", "kind": "영화"}, {"phase": 4, "id": "wandavision", "title": "완다비전", "original": "WandaVision", "year": 2021, "poster": "WandaVision_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 4, "id": "falcon-winter-soldier", "title": "팔콘과 윈터 솔져", "original": "The Falcon and the Winter Soldier", "year": 2021, "poster": "The_Falcon_and_the_Winter_Soldier_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 4, "id": "loki-s1", "title": "로키 시즌 1", "original": "Loki Season 1", "year": 2021, "poster": "Loki_(TV_series)_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 4, "id": "black-widow", "title": "블랙 위도우", "original": "Black Widow", "year": 2021, "poster": "Black_Widow_(2021_film)_poster.jpg", "kind": "영화"}, {"phase": 4, "id": "what-if-s1", "title": "왓 이프...? 시즌 1", "original": "What If...? Season 1", "year": 2021, "poster": "What_If...%3F_(TV_series)_poster.jpg", "kind": "디즈니+ 애니"}, {"phase": 4, "id": "shang-chi", "title": "샹치와 텐 링즈의 전설", "original": "Shang-Chi and the Legend of the Ten Rings", "year": 2021, "poster": "Shang-Chi_and_the_Legend_of_the_Ten_Rings_poster.jpeg", "kind": "영화"}, {"phase": 4, "id": "eternals", "title": "이터널스", "original": "Eternals", "year": 2021, "poster": "Eternals_(film)_poster.jpeg", "kind": "영화"}, {"phase": 4, "id": "hawkeye", "title": "호크아이", "original": "Hawkeye", "year": 2021, "poster": "Hawkeye_(2021_TV_series)_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 4, "id": "no-way-home", "title": "스파이더맨: 노 웨이 홈", "original": "Spider-Man: No Way Home", "year": 2021, "poster": "Spider-Man_No_Way_Home_poster.jpg", "kind": "영화"}, {"phase": 4, "id": "moon-knight", "title": "문 나이트", "original": "Moon Knight", "year": 2022, "poster": "Moon_Knight_( miniseries)_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 4, "id": "doctor-strange-mom", "title": "닥터 스트레인지: 대혼돈의 멀티버스", "original": "Doctor Strange in the Multiverse of Madness", "year": 2022, "poster": "Doctor_Strange_in_the_Multiverse_of_Madness_poster.jpg", "kind": "영화"}, {"phase": 4, "id": "ms-marvel", "title": "미즈 마블", "original": "Ms. Marvel", "year": 2022, "poster": "Ms._Marvel_(TV_series)_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 4, "id": "thor-love-thunder", "title": "토르: 러브 앤 썬더", "original": "Thor: Love and Thunder", "year": 2022, "poster": "Thor_Love_and_Thunder_poster.jpg", "kind": "영화"}, {"phase": 4, "id": "she-hulk", "title": "변호사 쉬헐크", "original": "She-Hulk: Attorney at Law", "year": 2022, "poster": "She-Hulk_Attorney_at_Law_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 4, "id": "werewolf-night", "title": "웨어울프 바이 나이트", "original": "Werewolf by Night", "year": 2022, "poster": "Werewolf_by_Night_poster.jpg", "kind": "디즈니+ 스페셜"}, {"phase": 4, "id": "wakanda-forever", "title": "블랙 팬서: 와칸다 포에버", "original": "Black Panther: Wakanda Forever", "year": 2022, "poster": "Black_Panther_Wakanda_Forever_poster.jpg", "kind": "영화"}, {"phase": 4, "id": "gotg-holiday", "title": "가디언즈 오브 갤럭시 홀리데이 스페셜", "original": "The Guardians of the Galaxy Holiday Special", "year": 2022, "poster": "The_Guardians_of_the_Galaxy_Holiday_Special_poster.jpg", "kind": "디즈니+ 스페셜"}, {"phase": 5, "id": "quantumania", "title": "앤트맨과 와스프: 퀀텀매니아", "original": "Ant-Man and the Wasp: Quantumania", "year": 2023, "poster": "Ant-Man_and_the_Wasp_Quantumania_poster.jpg", "kind": "영화"}, {"phase": 5, "id": "guardians-3", "title": "가디언즈 오브 갤럭시 VOL. 3", "original": "Guardians of the Galaxy Vol. 3", "year": 2023, "poster": "Guardians_of_the_Galaxy_Vol._3_poster.jpg", "kind": "영화"}, {"phase": 5, "id": "secret-invasion", "title": "시크릿 인베이전", "original": "Secret Invasion", "year": 2023, "poster": "Secret_Invasion_(miniseries)_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 5, "id": "loki-s2", "title": "로키 시즌 2", "original": "Loki Season 2", "year": 2023, "poster": "Loki_season_2_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 5, "id": "the-marvels", "title": "더 마블스", "original": "The Marvels", "year": 2023, "poster": "The_Marvels_poster.jpg", "kind": "영화"}, {"phase": 5, "id": "what-if-s2", "title": "왓 이프...? 시즌 2", "original": "What If...? Season 2", "year": 2023, "poster": "What_If...%3F_season_2_poster.jpg", "kind": "디즈니+ 애니"}, {"phase": 5, "id": "echo", "title": "에코", "original": "Echo", "year": 2024, "poster": "Echo_(miniseries)_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 5, "id": "deadpool-wolverine", "title": "데드풀과 울버린", "original": "Deadpool & Wolverine", "year": 2024, "poster": "Deadpool_%26_Wolverine_poster.jpg", "kind": "영화"}, {"phase": 5, "id": "agatha", "title": "전부 애거사 짓이야", "original": "Agatha All Along", "year": 2024, "poster": "Agatha_All_Along_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 5, "id": "what-if-s3", "title": "왓 이프...? 시즌 3", "original": "What If...? Season 3", "year": 2024, "poster": "What_If...%3F_season_3_poster.jpg", "kind": "디즈니+ 애니"}, {"phase": 5, "id": "friendly-spider-s1", "title": "스파이더맨: 프렌들리 네이버후드 시즌 1", "original": "Your Friendly Neighborhood Spider-Man Season 1", "year": 2025, "poster": "Your_Friendly_Neighborhood_Spider-Man_poster.jpg", "kind": "디즈니+ 애니"}, {"phase": 5, "id": "brave-new-world", "title": "캡틴 아메리카: 브레이브 뉴 월드", "original": "Captain America: Brave New World", "year": 2025, "poster": "Captain_America_Brave_New_World_poster.jpg", "kind": "영화"}, {"phase": 5, "id": "daredevil-s1", "title": "데어데블: 본 어게인 시즌 1", "original": "Daredevil: Born Again Season 1", "year": 2025, "poster": "Daredevil_Born_Again_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 5, "id": "thunderbolts", "title": "썬더볼츠*", "original": "Thunderbolts*", "year": 2025, "poster": "Thunderbolts*_poster.jpg", "kind": "영화"}, {"phase": 5, "id": "ironheart", "title": "아이언하트", "original": "Ironheart", "year": 2025, "poster": "Ironheart_(TV_series)_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 6, "id": "fantastic-four", "title": "판타스틱 4: 퍼스트 스텝", "original": "The Fantastic Four: First Steps", "year": 2025, "poster": "The_Fantastic_Four_First_Steps_poster.jpg", "kind": "영화"}, {"phase": 6, "id": "eyes-wakanda", "title": "아이즈 오브 와칸다", "original": "Eyes of Wakanda", "year": 2025, "poster": "Eyes_of_Wakanda_poster.jpg", "kind": "디즈니+ 애니"}, {"phase": 6, "id": "marvel-zombies", "title": "마블 좀비즈", "original": "Marvel Zombies", "year": 2025, "poster": "Marvel_Zombies_poster.jpg", "kind": "디즈니+ 애니"}, {"phase": 6, "id": "wonder-man", "title": "원더맨", "original": "Wonder Man", "year": 2026, "poster": "Wonder_Man_(miniseries)_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 6, "id": "daredevil-s2", "title": "데어데블: 본 어게인 시즌 2", "original": "Daredevil: Born Again Season 2", "year": 2026, "poster": "Daredevil_Born_Again_season_2_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 6, "id": "punisher-one-last-kill", "title": "퍼니셔: 원 라스트 킬", "original": "The Punisher: One Last Kill", "year": 2026, "poster": "The_Punisher_One_Last_Kill_poster.jpg", "kind": "디즈니+ 스페셜"}, {"phase": 6, "id": "spider-man-brand-new-day", "title": "스파이더맨: 브랜드 뉴 데이", "original": "Spider-Man: Brand New Day", "year": 2026, "poster": "Spider-Man_Brand_New_Day_poster.jpg", "kind": "영화"}, {"phase": 6, "id": "visionquest", "title": "비전 퀘스트", "original": "VisionQuest", "year": 2026, "poster": "VisionQuest_poster.jpg", "kind": "디즈니+ 드라마"}, {"phase": 6, "id": "doomsday", "title": "어벤져스: 둠스데이", "original": "Avengers: Doomsday", "year": 2026, "poster": "Avengers_Doomsday_poster.jpg", "kind": "영화 · 개봉 예정"}];
-const DB_PATH="mcuMovieChecklist/phase1-3";
+const BASE="mcuMovieChecklist";
+const USERS=["p1","p2","p3","p4"];
+const names={p1:"1번",p2:"2번",p3:"3번",p4:"4번"};
+let currentUser=null;
+try{currentUser=localStorage.getItem("mcuUser");}catch(e){}
+if(USERS.indexOf(currentUser)<0)currentUser="p1";
+function userPath(){return BASE+"/users/"+currentUser;}
 const phaseInfo={
 1:["THE INFINITY SAGA · 2008—2012","6편"],
 2:["THE INFINITY SAGA · 2013—2015","6편"],
@@ -135,8 +145,8 @@ function render(){
    const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!state[m.id];cb.disabled=!connected;cb.setAttribute("aria-label",m.title+" 감상 완료");
    cb.addEventListener("change",()=>{
     if(!db){cb.checked=!cb.checked;return;}
-    const next=cb.checked;state[m.id]=next;update();
-    writeQueue=writeQueue.then(()=>db.ref(DB_PATH+"/"+m.id).set(next?true:null))
+    const next=cb.checked,path=userPath()+"/"+m.id;state[m.id]=next;update();
+    writeQueue=writeQueue.then(()=>db.ref(path).set(next?true:null))
      .then(()=>setStatus("감상 기록을 Firebase에 저장했어요. 다른 기기에도 동기화됩니다.",true))
      .catch(err=>{state[m.id]=!next;update();setStatus("저장에 실패했어요: "+(err.code||err.message||"권한 또는 연결을 확인해 주세요."),false);});
    });
@@ -147,20 +157,50 @@ function render(){
  update();
 }
 function setEnabled(enabled){connected=enabled;document.querySelectorAll(".check input").forEach(el=>el.disabled=!enabled);}
-makePhases();
+let ref=null;
+function listen(){
+ if(ref)ref.off();
+ movies.forEach(m=>state[m.id]=false);update();
+ ref=db.ref(userPath());
+ ref.on("value",snap=>{
+  const data=snap.val()||{};movies.forEach(m=>state[m.id]=data[m.id]===true);
+  setEnabled(true);update();setStatus(names[currentUser]+" 기록 · Firebase 연결 완료 · 실시간 동기화돼요.",true);
+ },err=>{setEnabled(false);setStatus("Firebase 읽기 오류: "+(err.code||err.message)+" · Realtime Database 보안 규칙을 확인해 주세요.",false);});
+}
+function renderTabs(){
+ const box=document.getElementById("tabs");box.innerHTML="";
+ USERS.forEach(u=>{
+  const b=document.createElement("button");b.className="tab"+(u===currentUser?" on":"");b.textContent=names[u];
+  b.addEventListener("click",()=>{
+   if(u===currentUser||!db)return;
+   currentUser=u;try{localStorage.setItem("mcuUser",u);}catch(e){}
+   renderTabs();listen();
+  });
+  box.append(b);
+ });
+ const r=document.createElement("button");r.className="tab ghost";r.textContent="이름 변경";
+ r.addEventListener("click",()=>{
+  if(!db)return;
+  const v=prompt("'"+names[currentUser]+"' 이름을 바꿔주세요 (최대 10자)",names[currentUser]);
+  if(v&&v.trim())db.ref(BASE+"/names/"+currentUser).set(v.trim().slice(0,10));
+ });
+ box.append(r);
+ document.getElementById("who").textContent=names[currentUser]+"의 감상 기록";
+}
+makePhases();renderTabs();
 try{
  if(!window.firebase)throw new Error("Firebase SDK를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.");
  if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
  db=firebase.database();render();
- db.ref(DB_PATH).on("value",snap=>{
-  const data=snap.val()||{};movies.forEach(m=>state[m.id]=data[m.id]===true);
-  setEnabled(true);update();setStatus("Firebase 연결 완료 · "+movies.length+"개 작품의 감상 기록이 실시간 동기화돼요.",true);
- },err=>{setEnabled(false);setStatus("Firebase 읽기 오류: "+(err.code||err.message)+" · Realtime Database 보안 규칙을 확인해 주세요.",false);});
+ db.ref(BASE+"/names").on("value",snap=>{
+  const n=snap.val()||{};USERS.forEach(u=>{if(n[u])names[u]=n[u];});renderTabs();
+ });
+ listen();
 }catch(err){setEnabled(false);setStatus("Firebase 연결 오류: "+err.message,false);}
 document.getElementById("reset").addEventListener("click",()=>{
  if(!db||!connected){setStatus("Firebase에 연결된 뒤 초기화할 수 있어요.",false);return;}
- if(!confirm("페이즈 1~6의 감상 기록 "+movies.length+"개를 모두 초기화할까요?"))return;
- db.ref(DB_PATH).remove().then(()=>setStatus("감상 기록을 초기화했어요.",true)).catch(err=>setStatus("초기화 실패: "+(err.code||err.message),false));
+ if(!confirm("'"+names[currentUser]+"'의 감상 기록을 모두 초기화할까요?"))return;
+ db.ref(userPath()).remove().then(()=>setStatus("감상 기록을 초기화했어요.",true)).catch(err=>setStatus("초기화 실패: "+(err.code||err.message),false));
 });
 })();
 </script>
