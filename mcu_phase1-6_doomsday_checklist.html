@@ -29,16 +29,26 @@ h1{font-size:clamp(34px,6vw,58px);letter-spacing:-2px;margin:12px 0 8px;font-wei
 .title{font-size:14px;line-height:1.35;font-weight:750;margin:3px 0 7px;overflow-wrap:anywhere}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .check{display:flex;align-items:center;gap:6px;color:#aeb7c7;font-size:12px;cursor:pointer;user-select:none;margin:0}
+.check.locked{cursor:not-allowed;opacity:.55}
 .check input{appearance:none;width:17px;height:17px;margin:0;border:1.5px solid #667184;border-radius:5px;background:#0c111a;display:grid;place-content:center;cursor:pointer;flex:0 0 auto}
+.check input:disabled{cursor:not-allowed}
 .check input:checked{background:var(--red);border-color:var(--red)}.check input:checked:after{content:"✓";font-size:12px;color:white;font-weight:900}
 .movie.done{opacity:.62}.movie.done .title{text-decoration:line-through;text-decoration-color:#8c96a7}
 .phase-count{font-size:12px;color:var(--muted);white-space:nowrap}
 .actions{display:flex;justify-content:center;margin-top:25px}
 button.reset{border:1px solid var(--line);background:#ffffff08;color:#c5ccda;padding:10px 16px;border-radius:9px;font-size:12px;cursor:pointer}
-button.reset:hover{border-color:#687386;color:white}
-.tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:650px;margin:0 auto 18px}
-.tab{border:1px solid var(--line);background:#ffffff08;color:#c5ccda;padding:9px 16px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer}
-.tab:hover{border-color:#687386;color:#fff}.tab.on{background:var(--red);border-color:var(--red);color:#fff}.tab.ghost{font-weight:500;font-size:12px}
+button.reset:hover:not(:disabled){border-color:#687386;color:white}
+button.reset:disabled{opacity:.4;cursor:not-allowed}
+.tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;max-width:750px;margin:0 auto 18px}
+.tab{border:1px solid var(--line);background:#ffffff08;color:#c5ccda;padding:9px 16px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;transition:all .15s}
+.tab:hover:not(:disabled){border-color:#687386;color:#fff}
+.tab.on{background:var(--red);border-color:var(--red);color:#fff}
+.tab.ghost{font-weight:500;font-size:12px}
+.tab.ghost:disabled{opacity:.4;cursor:not-allowed}
+.tab.lock-btn{border-color:#57432b;background:#241d15;color:#f0cc8a;font-size:12px}
+.tab.lock-btn:hover{border-color:#f0cc8a;color:#fff}
+.tab.lock-btn.unlocked{border-color:#285642;background:#10231b;color:#a7e2bf}
+.tab.lock-btn.unlocked:hover{border-color:#a7e2bf;color:#fff}
 .notice{max-width:650px;margin:0 auto 20px;padding:10px 14px;border:1px solid #57432b;background:#241d15;color:#f0cc8a;border-radius:10px;font-size:12px;line-height:1.5}
 .notice.ok{border-color:#285642;background:#10231b;color:#a7e2bf}.notice[hidden]{display:none}
 footer{text-align:center;color:#667184;font-size:11px;margin-top:42px;line-height:1.8}
@@ -66,7 +76,7 @@ footer{text-align:center;color:#667184;font-size:11px;margin-top:42px;line-heigh
 <div class="tabs" id="tabs"></div>
 <div class="notice" id="status" role="status">Firebase 저장소에 연결하고 있어요…</div>
 <div id="phases"></div>
-<div class="actions"><button class="reset" id="reset">체크리스트 초기화</button></div>
+<div class="actions"><button class="reset" id="reset" disabled>체크리스트 초기화</button></div>
 <footer>MARVEL STUDIOS · MOVIE & SERIES WATCHLIST<br>
 개봉·공개 순서 기준으로 페이즈 1–6을 정리했어요. 둠스데이는 개봉 전 작품으로 표시되어 있어요.<br>
 감상 기록은 Firebase Realtime Database에 저장되며 여러 기기에서 동기화됩니다.</footer>
@@ -88,10 +98,23 @@ const movies = [{"phase": 1, "id": "iron-man", "title": "아이언맨", "origina
 const BASE="mcuMovieChecklist";
 const USERS=["p1","p2","p3","p4"];
 const names={p1:"1번",p2:"2번",p3:"3번",p4:"4번"};
+const pinHashes={p1:null,p2:null,p3:null,p4:null};
+const unlocked={p1:false,p2:false,p3:false,p4:false};
 let currentUser=null;
 try{currentUser=localStorage.getItem("mcuUser");}catch(e){}
 if(USERS.indexOf(currentUser)<0)currentUser="p1";
 function userPath(){return BASE+"/users/"+currentUser;}
+function canEdit(){return connected && unlocked[currentUser]===true;}
+
+async function hashPin(pin){
+ if(window.crypto && crypto.subtle){
+  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("mcu-lock:"+pin));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+ }
+ let h=0;for(let i=0;i<pin.length;i++){h=((h<<5)-h)+pin.charCodeAt(i);h|=0;}
+ return "h_"+h;
+}
+
 const phaseInfo={
 1:["THE INFINITY SAGA · 2008—2012","6편"],
 2:["THE INFINITY SAGA · 2013—2015","6편"],
@@ -141,10 +164,10 @@ function render(){
    const title=document.createElement("div");title.className="title";title.textContent=m.title;
    const tag=document.createElement("span");tag.className="tag "+kindClass(m.kind);tag.textContent=m.kind;
    if(m.kind.includes("개봉 예정")){tag.className+=" upcoming";}
-   const label=document.createElement("label");label.className="check";
-   const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!state[m.id];cb.disabled=!connected;cb.setAttribute("aria-label",m.title+" 감상 완료");
+   const label=document.createElement("label");label.className="check"+(canEdit()?"":" locked");
+   const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!state[m.id];cb.disabled=!canEdit();cb.setAttribute("aria-label",m.title+" 감상 완료");
    cb.addEventListener("change",()=>{
-    if(!db){cb.checked=!cb.checked;return;}
+    if(!db||!canEdit()){cb.checked=!cb.checked;return;}
     const next=cb.checked,path=userPath()+"/"+m.id;state[m.id]=next;update();
     writeQueue=writeQueue.then(()=>db.ref(path).set(next?true:null))
      .then(()=>setStatus("감상 기록을 Firebase에 저장했어요. 다른 기기에도 동기화됩니다.",true))
@@ -155,8 +178,20 @@ function render(){
   });
  }
  update();
+ syncEditUI();
 }
-function setEnabled(enabled){connected=enabled;document.querySelectorAll(".check input").forEach(el=>el.disabled=!enabled);}
+function syncEditUI(){
+ const editable=canEdit();
+ document.querySelectorAll(".check").forEach(el=>el.classList.toggle("locked",!editable));
+ document.querySelectorAll(".check input").forEach(el=>el.disabled=!editable);
+ const resetBtn=document.getElementById("reset");
+ if(resetBtn)resetBtn.disabled=!editable;
+}
+function setEnabled(enabled){
+ connected=enabled;
+ syncEditUI();
+ renderTabs();
+}
 let ref=null;
 function listen(){
  if(ref)ref.off();
@@ -164,28 +199,102 @@ function listen(){
  ref=db.ref(userPath());
  ref.on("value",snap=>{
   const data=snap.val()||{};movies.forEach(m=>state[m.id]=data[m.id]===true);
-  setEnabled(true);update();setStatus(names[currentUser]+" 기록 · Firebase 연결 완료 · 실시간 동기화돼요.",true);
+  setEnabled(true);update();
+  if(unlocked[currentUser]){
+   setStatus(names[currentUser]+" 기록 · 잠금 해제됨 (수정 가능)",true);
+  }else{
+   setStatus(names[currentUser]+" 기록 · 읽기 전용 (수정하려면 상단 '수정 잠금 해제' 버튼을 눌러주세요)",false);
+  }
  },err=>{setEnabled(false);setStatus("Firebase 읽기 오류: "+(err.code||err.message)+" · Realtime Database 보안 규칙을 확인해 주세요.",false);});
+}
+async function handleUnlock(){
+ if(!db||!connected)return;
+ const u=currentUser;
+ if(unlocked[u]){
+  unlocked[u]=false;
+  syncEditUI();renderTabs();
+  setStatus(names[u]+" 기록이 다시 잠겼어요.",false);
+  return;
+ }
+ const savedHash=pinHashes[u];
+ if(!savedHash){
+  const p1=prompt("'"+names[u]+"' 탭에 설정할 새 비밀번호를 입력해 주세요 (4자리 이상 권장):");
+  if(p1===null)return;
+  if(p1.trim().length<4){alert("비밀번호는 4자리 이상으로 입력해 주세요.");return;}
+  const p2=prompt("확인을 위해 비밀번호를 한 번 더 입력해 주세요:");
+  if(p1!==p2){alert("비밀번호가 일치하지 않아요. 다시 시도해 주세요.");return;}
+  const h=await hashPin(p1.trim());
+  await db.ref(BASE+"/pins/"+u).set(h);
+  unlocked[u]=true;
+  syncEditUI();renderTabs();
+  setStatus(names[u]+" 비밀번호가 설정되었고 잠금이 해제되었어요.",true);
+ }else{
+  const input=prompt("'"+names[u]+"' 비밀번호를 입력해 주세요:");
+  if(input===null)return;
+  const h=await hashPin(input.trim());
+  if(h===savedHash){
+   unlocked[u]=true;
+   syncEditUI();renderTabs();
+   setStatus(names[u]+" 잠금이 해제되었어요. 이제 수정할 수 있어요.",true);
+  }else{
+   alert("비밀번호가 틀렸어요.");
+  }
+ }
+}
+async function handleChangePin(){
+ if(!db||!canEdit())return;
+ const u=currentUser;
+ const cur=prompt("현재 비밀번호를 입력해 주세요:");
+ if(cur===null)return;
+ const curHash=await hashPin(cur.trim());
+ if(curHash!==pinHashes[u]){alert("현재 비밀번호가 일치하지 않아요.");return;}
+ const p1=prompt("새 비밀번호를 입력해 주세요 (4자리 이상 권장):");
+ if(p1===null)return;
+ if(p1.trim().length<4){alert("비밀번호는 4자리 이상으로 입력해 주세요.");return;}
+ const p2=prompt("새 비밀번호를 한 번 더 입력해 주세요:");
+ if(p1!==p2){alert("새 비밀번호가 일치하지 않아요.");return;}
+ const h=await hashPin(p1.trim());
+ await db.ref(BASE+"/pins/"+u).set(h);
+ setStatus(names[u]+" 비밀번호가 변경되었어요.",true);
 }
 function renderTabs(){
  const box=document.getElementById("tabs");box.innerHTML="";
  USERS.forEach(u=>{
-  const b=document.createElement("button");b.className="tab"+(u===currentUser?" on":"");b.textContent=names[u];
+  const b=document.createElement("button");b.className="tab"+(u===currentUser?" on":"");
+  const icon=unlocked[u]?"🔓 ":"🔒 ";
+  b.textContent=icon+names[u];
   b.addEventListener("click",()=>{
    if(u===currentUser||!db)return;
+   unlocked[currentUser]=false;
    currentUser=u;try{localStorage.setItem("mcuUser",u);}catch(e){}
    renderTabs();listen();
   });
   box.append(b);
  });
+
+ const lockBtn=document.createElement("button");
+ lockBtn.className="tab lock-btn"+(unlocked[currentUser]?" unlocked":"");
+ lockBtn.textContent=unlocked[currentUser]?"🔓 수정 중 (잠그기)":"🔒 수정 잠금 해제";
+ lockBtn.disabled=!connected;
+ lockBtn.addEventListener("click",handleUnlock);
+ box.append(lockBtn);
+
  const r=document.createElement("button");r.className="tab ghost";r.textContent="이름 변경";
+ r.disabled=!canEdit();
  r.addEventListener("click",()=>{
-  if(!db)return;
+  if(!db||!canEdit())return;
   const v=prompt("'"+names[currentUser]+"' 이름을 바꿔주세요 (최대 10자)",names[currentUser]);
   if(v&&v.trim())db.ref(BASE+"/names/"+currentUser).set(v.trim().slice(0,10));
  });
  box.append(r);
- document.getElementById("who").textContent=names[currentUser]+"의 감상 기록";
+
+ if(unlocked[currentUser]){
+  const cp=document.createElement("button");cp.className="tab ghost";cp.textContent="비번 변경";
+  cp.addEventListener("click",handleChangePin);
+  box.append(cp);
+ }
+
+ document.getElementById("who").textContent=names[currentUser]+"의 감상 기록"+(unlocked[currentUser]?" (수정 가능)":" (잠금됨)");
 }
 makePhases();renderTabs();
 try{
@@ -195,10 +304,13 @@ try{
  db.ref(BASE+"/names").on("value",snap=>{
   const n=snap.val()||{};USERS.forEach(u=>{if(n[u])names[u]=n[u];});renderTabs();
  });
+ db.ref(BASE+"/pins").on("value",snap=>{
+  const p=snap.val()||{};USERS.forEach(u=>{pinHashes[u]=p[u]||null;});renderTabs();
+ });
  listen();
 }catch(err){setEnabled(false);setStatus("Firebase 연결 오류: "+err.message,false);}
 document.getElementById("reset").addEventListener("click",()=>{
- if(!db||!connected){setStatus("Firebase에 연결된 뒤 초기화할 수 있어요.",false);return;}
+ if(!db||!canEdit()){setStatus("잠금을 해제한 뒤 초기화할 수 있어요.",false);return;}
  if(!confirm("'"+names[currentUser]+"'의 감상 기록을 모두 초기화할까요?"))return;
  db.ref(userPath()).remove().then(()=>setStatus("감상 기록을 초기화했어요.",true)).catch(err=>setStatus("초기화 실패: "+(err.code||err.message),false));
 });
